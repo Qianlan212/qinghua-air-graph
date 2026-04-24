@@ -1,0 +1,2166 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>清华大学智能产业研究院（AIR）关系网络图</title>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+body { background:#060d1f; overflow:hidden; font-family:'PingFang SC','Helvetica Neue','Microsoft YaHei',sans-serif; user-select:none; }
+canvas { display:block; cursor:grab; }
+canvas.grabbing { cursor:grabbing; }
+#tooltip {
+  position:fixed; background:rgba(6,16,40,0.96); border:1px solid #2a5a9a;
+  border-radius:10px; padding:12px 16px; color:#cde; font-size:12px;
+  max-width:270px; pointer-events:none; display:none; z-index:100;
+  line-height:1.75; box-shadow:0 4px 28px rgba(0,60,200,0.45);
+}
+#tooltip h3 { color:#7ac4ff; font-size:13.5px; margin-bottom:5px; border-bottom:1px solid #1a3a6a; padding-bottom:4px; }
+#tooltip .desc { color:#a8c4de; white-space:pre-line; font-size:11.5px; margin:5px 0 8px; }
+#tooltip .tag { display:inline-block; background:rgba(40,100,200,0.28); border:1px solid #2a5a9a; border-radius:3px; padding:0 5px; font-size:10px; margin:2px 2px 0 0; color:#8cc8ff; }
+#header {
+  position:fixed; top:0; left:0; right:0; height:62px;
+  background:linear-gradient(180deg,rgba(6,14,32,0.98) 0%,transparent 100%);
+  display:flex; flex-direction:column; align-items:center; justify-content:center; pointer-events:none;
+}
+#title { color:#7ac4ff; font-size:20px; font-weight:700; letter-spacing:3px; text-shadow:0 0 18px rgba(100,180,255,0.5); }
+#subtitle { color:#4a7a9a; font-size:11px; margin-top:3px; letter-spacing:1.5px; }
+#legend {
+  position:fixed; top:78px; left:15px; background:rgba(6,14,32,0.92);
+  border:1px solid #1e3a6a; border-radius:10px; padding:11px 14px; color:#99aabb; font-size:10.5px;
+}
+#legend h3 { color:#6ab3f3; font-size:11px; margin-bottom:7px; letter-spacing:1px; }
+.li { display:flex; align-items:center; margin:4px 0; }
+.dot { width:9px; height:9px; border-radius:50%; margin-right:7px; flex-shrink:0; }
+.sep { height:1px; background:#1e3a6a; margin:5px 0; }
+#hint { position:fixed; bottom:13px; right:15px; color:#3a5a7a; font-size:10px; text-align:right; line-height:1.9; }
+#stats { position:fixed; bottom:13px; left:15px; color:#3a6080; font-size:10px; }
+#stats b { color:#5a9acc; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="tooltip"></div>
+<div id="header">
+  <div id="title">清华大学智能产业研究院（AIR）关系网络图</div>
+  <div id="subtitle">清华AIR全量核心网络 · AI for Science交叉研究 · 产学研融合完整生态</div>
+</div>
+<div id="legend">
+  <h3>节点类型</h3>
+  <div class="li"><div class="dot" style="background:#ff6b35"></div>核心人物</div>
+  <div class="li"><div class="dot" style="background:#4a9eff"></div>求学机构</div>
+  <div class="li"><div class="dot" style="background:#2a6abf"></div>任职机构</div>
+  <div class="li"><div class="dot" style="background:#00c896"></div>创立机构/项目</div>
+  <div class="li"><div class="dot" style="background:#c77dff"></div>师承学生</div>
+  <div class="li"><div class="dot" style="background:#06d6a0"></div>学术合作者</div>
+  <div class="li"><div class="dot" style="background:#ffd166"></div>奖项荣誉</div>
+  <div class="li"><div class="dot" style="background:#ef476f"></div>孵化企业</div>
+  <div class="li"><div class="dot" style="background:#8ecae6"></div>研究方向</div>
+  <div class="li"><div class="dot" style="background:#f77f00"></div>重大倡议</div>
+  <div class="sep"></div>
+  <h3 style="margin-bottom:6px">关系类型</h3>
+  <div class="li"><div style="width:18px;height:2px;background:#4a9eff;margin-right:7px"></div>求学/任职</div>
+  <div class="li"><div style="width:18px;height:2px;background:#00c896;margin-right:7px"></div>创立</div>
+  <div class="li"><div style="width:18px;height:2px;background:#c77dff;margin-right:7px"></div>师承</div>
+  <div class="li"><div style="width:18px;height:2px;background:#ef476f;margin-right:7px"></div>商业</div>
+  <div class="li"><div style="width:18px;height:2px;background:#06d6a0;margin-right:7px"></div>合作</div>
+  <div class="li"><div style="width:18px;height:2px;background:#ffd166;margin-right:7px"></div>荣誉</div>
+  <div class="li"><div style="width:18px;height:2px;background:#4a7aaa;border-top:1px dashed #4a7aaa;margin-right:7px"></div>隶属/研究</div>
+</div>
+<div id="hint">滚轮缩放 · 拖拽平移<br>点击节点 → 高亮关联<br>再次点击 → 取消</div>
+<div id="stats">节点 <b id="nc">—</b> &nbsp;|&nbsp; 关系 <b id="lc">—</b></div>
+
+<script>
+// ─────────────────────── DATA ────────────────────────────────────────────────
+const GC = {
+  core:'#ff6b35', edu:'#4a9eff', career:'#2a6abf', founded:'#00c896',
+  student:'#c77dff', collab:'#06d6a0', award:'#ffd166', biz:'#ef476f',
+  research:'#8ecae6', initiative:'#f77f00'
+};
+const LC = {
+  '求学':'#4a9eff','工作':'#2a6abf','创立':'#00c896','师承':'#c77dff',
+  '商业':'#ef476f','合作':'#06d6a0','荣誉':'#ffd166','研究':'#8ecae6','隶属':'#2a4a7a'
+};
+const LD = {'隶属':true,'研究':true};  // dashed link types
+
+const N = [
+  {
+    "id": "zyq",
+    "lbl": "张亚勤",
+    "g": "core",
+    "r": 34,
+    "desc": "1966年生于山西太原，清华大学智能产业研究院（AIR）创始院长\n中国工程院外籍院士、美国艺术与科学院院士、澳大利亚国家工程院外籍院士\nIEEE历史上最年轻的院士，曾任微软全球资深副总裁、百度总裁\n2020年创立清华AIR，推动AI与产业深度融合，提出\"人工智能+\"理念",
+    "tags": [
+      "中科院院士",
+      "清华AIR创始院长",
+      "IEEE最年轻院士",
+      "AI+倡导者"
+    ]
+  },
+  {
+    "id": "mwy",
+    "lbl": "马维英",
+    "g": "collab",
+    "r": 19,
+    "desc": "清华大学惠妍讲席教授、AIR首席科学家\n前微软亚洲研究院常务副院长、字节跳动AI Lab负责人\nACM/IEEE Fellow，专注AI for Science，生物医药与大模型交叉研究\n主导DrugCLIP、Frad等多项顶级成果，联合创立华深智药",
+    "tags": [
+      "AIR首席科学家",
+      "AI for Science",
+      "ACM/IEEE Fellow"
+    ]
+  },
+  {
+    "id": "ly",
+    "lbl": "刘洋",
+    "g": "collab",
+    "r": 18,
+    "desc": "清华大学教授、AIR院长、人工智能医院联席执行院长\n前中科院计算所副研究员，国家杰青，国家科技进步二等奖得主\n主导Agent Hospital智能体医院项目，与李鹏合作开发AI数学家系统",
+    "tags": [
+      "AIR院长",
+      "国家杰青",
+      "Agent Hospital"
+    ]
+  },
+  {
+    "id": "nezq",
+    "lbl": "聂再清",
+    "g": "collab",
+    "r": 18,
+    "desc": "清华大学国强教授、AIR首席研究员\n前微软亚洲研究院首席研究员、阿里AI Lab天猫精灵首席科学家\n水木分子首席科学家，主导BioMedGPT系列生物医药大模型研发",
+    "tags": [
+      "AIR首席研究员",
+      "水木分子",
+      "BioMedGPT"
+    ]
+  },
+  {
+    "id": "lip",
+    "lbl": "李鹏",
+    "g": "collab",
+    "r": 15,
+    "desc": "清华大学AIR副研究员，前腾讯微信专家研究员\n专注自然语言处理，明知识与隐知识融合研究\n与刘洋合作开发AI数学家（AIM）系统，解决数学理论难题",
+    "tags": [
+      "AIR副研究员",
+      "NLP",
+      "AI数学家"
+    ]
+  },
+  {
+    "id": "zhouh",
+    "lbl": "周浩",
+    "g": "collab",
+    "r": 15,
+    "desc": "清华大学AIR副研究员，前字节跳动AI Lab研究主管\nACL 2021最佳论文奖得主，专注生成式AI与复杂符号系统\n主导GeoBFN、MolCRAFT、AMix-1等分子生成领域顶级成果",
+    "tags": [
+      "AIR副研究员",
+      "生成式AI",
+      "分子设计"
+    ]
+  },
+  {
+    "id": "majz",
+    "lbl": "马剑竹",
+    "g": "collab",
+    "r": 15,
+    "desc": "清华大学AIR副教授，前北京大学AI研究院副教授\nRECOMB最佳论文奖得主，专注AI驱动生物医药研究\n提出Pocket2Mol、PocketXMol等小分子药物设计模型，成果发表于Cell",
+    "tags": [
+      "AIR副教授",
+      "计算生物学",
+      "药物设计"
+    ]
+  },
+  {
+    "id": "zhansy",
+    "lbl": "詹仙园",
+    "g": "collab",
+    "r": 15,
+    "desc": "清华大学AIR副教授，前京东科技资深研究员\n专注离线强化学习、具身智能、自动驾驶\n领导AIR-DREAM实验室，与小米合作开发Hyper Diffusion Planner并落地SU7",
+    "tags": [
+      "AIR副教授",
+      "强化学习",
+      "自动驾驶"
+    ]
+  },
+  {
+    "id": "mawz",
+    "lbl": "马为之",
+    "g": "collab",
+    "r": 14,
+    "desc": "清华大学AIR副研究员，前清华大学计算机系博士后\n专注智能信息获取、个性化推荐与智慧医疗\nAgent Hospital项目核心成员，Nature Medicine生物年龄预测研究通讯作者",
+    "tags": [
+      "AIR副研究员",
+      "智慧医疗",
+      "Agent Hospital"
+    ]
+  },
+  {
+    "id": "pengj",
+    "lbl": "彭健",
+    "g": "collab",
+    "r": 15,
+    "desc": "清华大学AIR高级访问教授，华深智药（Helixon）创始人\n奥弗顿奖、斯隆研究奖得主，蛋白质结构预测专家\n开发HelixFold系列算法，其团队蛋白药物已进入临床前阶段",
+    "tags": [
+      "AIR访问教授",
+      "华深智药",
+      "蛋白质预测"
+    ]
+  },
+  {
+    "id": "lanyy",
+    "lbl": "兰艳艳",
+    "g": "collab",
+    "r": 17,
+    "desc": "清华大学AIR教授，前中科院计算所研究员\n师从马志明院士，国家高层次青年人才\n主导DrugCLIP、AIRFold、Frad等AI4S顶级成果，ATOM Lab负责人",
+    "tags": [
+      "AIR教授",
+      "AI for Science",
+      "DrugCLIP"
+    ]
+  },
+  {
+    "id": "liujq",
+    "lbl": "刘菁菁",
+    "g": "collab",
+    "r": 14,
+    "desc": "清华大学AIR教授，负责可信AI研究，参与多项AI4S成果合作",
+    "tags": [
+      "AIR教授",
+      "可信AI"
+    ]
+  },
+  {
+    "id": "liuyx",
+    "lbl": "刘云新",
+    "g": "collab",
+    "r": 13,
+    "desc": "清华大学AIR研究团队骨干，参与AIRFold项目研发",
+    "tags": [
+      "AIR研究员",
+      "AIRFold"
+    ]
+  },
+  {
+    "id": "niyy",
+    "lbl": "倪雨嫣",
+    "g": "student",
+    "r": 12,
+    "desc": "兰艳艳的博士生，Frad项目核心成员，论文第二作者",
+    "tags": [
+      "博士生",
+      "Frad项目"
+    ]
+  },
+  {
+    "id": "fengsk",
+    "lbl": "冯仕堃",
+    "g": "student",
+    "r": 12,
+    "desc": "兰艳艳的研究生，Frad项目核心成员",
+    "tags": [
+      "研究生",
+      "Frad项目"
+    ]
+  },
+  {
+    "id": "zhanghj",
+    "lbl": "张伟",
+    "g": "collab",
+    "r": 13,
+    "desc": "CLS PI，DrugCLIP项目联合研发成员",
+    "tags": [
+      "DrugCLIP",
+      "联合研发"
+    ]
+  },
+  {
+    "id": "yancy",
+    "lbl": "闫创业",
+    "g": "collab",
+    "r": 14,
+    "desc": "清华大学生命学院教授，DrugCLIP、BioMedGPT项目合作研究者，负责生物实验验证",
+    "tags": [
+      "清华生命学院",
+      "DrugCLIP",
+      "BioMedGPT"
+    ]
+  },
+  {
+    "id": "liulei",
+    "lbl": "刘磊",
+    "g": "collab",
+    "r": 14,
+    "desc": "清华大学化学系教授，DrugCLIP、BioMedGPT项目合作研究者，负责虚拟筛选与验证",
+    "tags": [
+      "清华化学系",
+      "DrugCLIP",
+      "BioMedGPT"
+    ]
+  },
+  {
+    "id": "liuty",
+    "lbl": "刘铁岩",
+    "g": "collab",
+    "r": 14,
+    "desc": "高校科研合作者，BioMedGPT项目合作研究者，负责生物实验",
+    "tags": [
+      "科研合作者",
+      "BioMedGPT"
+    ]
+  },
+  {
+    "id": "yeqw",
+    "lbl": "叶启威",
+    "g": "collab",
+    "r": 13,
+    "desc": "OmniScientist项目联合研发负责人",
+    "tags": [
+      "OmniScientist",
+      "联合研发"
+    ]
+  },
+  {
+    "id": "wangxd",
+    "lbl": "王晓东",
+    "g": "collab",
+    "r": 14,
+    "desc": "学术合作者，与国际科学智能联盟开展学术交流",
+    "tags": [
+      "学术交流",
+      "AI4S专项"
+    ]
+  },
+  {
+    "id": "likf",
+    "lbl": "李开复",
+    "g": "collab",
+    "r": 16,
+    "desc": "张亚勤的老领导，1998年共同创立微软亚洲研究院，吸引马维英回国的重要力量",
+    "tags": [
+      "MSRA联合创始人"
+    ]
+  },
+  {
+    "id": "zhanghj_old",
+    "lbl": "张宏江",
+    "g": "collab",
+    "r": 14,
+    "desc": "马维英在MSRA期间的老领导，惠普实验室与MSRA主任研究员，极力说服马维英回国",
+    "tags": [
+      "MSRA老领导"
+    ]
+  },
+  {
+    "id": "zhangym",
+    "lbl": "张一鸣",
+    "g": "collab",
+    "r": 14,
+    "desc": "字节跳动创始人，邀请马维英加入字节跳动担任AI Lab负责人",
+    "tags": [
+      "字节跳动创始人"
+    ]
+  },
+  {
+    "id": "mazm",
+    "lbl": "马志明",
+    "g": "collab",
+    "r": 15,
+    "desc": "中科院院士，兰艳艳的博士生导师",
+    "tags": [
+      "中科院院士",
+      "导师"
+    ]
+  },
+  {
+    "id": "subbarao",
+    "lbl": "Subbarao Kambhampati",
+    "g": "collab",
+    "r": 14,
+    "desc": "AAAI前主席，聂再清的博士生导师",
+    "tags": [
+      "AAAI前主席",
+      "导师"
+    ]
+  },
+  {
+    "id": "bonnie",
+    "lbl": "Bonnie Berger",
+    "g": "collab",
+    "r": 14,
+    "desc": "MIT计算生物学大牛，彭健的博士后导师",
+    "tags": [
+      "计算生物学",
+      "博士后导师"
+    ]
+  },
+  {
+    "id": "ustc",
+    "lbl": "中国科学技术大学",
+    "g": "edu",
+    "r": 16,
+    "desc": "张亚勤本科母校，1978年12岁考入少年班，1986年毕业",
+    "tags": [
+      "本科",
+      "少年班"
+    ]
+  },
+  {
+    "id": "gwu",
+    "lbl": "乔治华盛顿大学",
+    "g": "edu",
+    "r": 16,
+    "desc": "张亚勤博士母校，1989年获电气工程博士学位",
+    "tags": [
+      "博士",
+      "电气工程"
+    ]
+  },
+  {
+    "id": "nthu_tw",
+    "lbl": "台湾清华大学",
+    "g": "edu",
+    "r": 14,
+    "desc": "马维英本科母校，1990年获电气工程学士",
+    "tags": [
+      "本科",
+      "马维英"
+    ]
+  },
+  {
+    "id": "ucsb",
+    "lbl": "加州大学圣芭芭拉分校",
+    "g": "edu",
+    "r": 16,
+    "desc": "马维英硕博母校，1994/1997年获电气与计算机工程硕博",
+    "tags": [
+      "硕博",
+      "马维英"
+    ]
+  },
+  {
+    "id": "whu",
+    "lbl": "武汉大学",
+    "g": "edu",
+    "r": 14,
+    "desc": "刘洋本科母校，2002年获计算机学士",
+    "tags": [
+      "本科",
+      "刘洋"
+    ]
+  },
+  {
+    "id": "cas_ct",
+    "lbl": "中科院计算技术研究所",
+    "g": "edu",
+    "r": 16,
+    "desc": "刘洋硕博母校，2007年获计算机博士",
+    "tags": [
+      "硕博",
+      "刘洋"
+    ]
+  },
+  {
+    "id": "tsinghua",
+    "lbl": "清华大学",
+    "g": "edu",
+    "r": 16,
+    "desc": "聂再清本硕母校，1991-1998年获计算机本硕",
+    "tags": [
+      "本硕",
+      "聂再清"
+    ]
+  },
+  {
+    "id": "asu",
+    "lbl": "亚利桑那州立大学",
+    "g": "edu",
+    "r": 15,
+    "desc": "聂再清博士母校，2004年获计算机博士",
+    "tags": [
+      "博士",
+      "聂再清"
+    ]
+  },
+  {
+    "id": "nju",
+    "lbl": "南京大学",
+    "g": "edu",
+    "r": 14,
+    "desc": "周浩博士母校，2017年获计算机博士",
+    "tags": [
+      "博士",
+      "周浩"
+    ]
+  },
+  {
+    "id": "njnu",
+    "lbl": "南京师范大学",
+    "g": "edu",
+    "r": 13,
+    "desc": "周浩本科母校，2012年获计算机学士",
+    "tags": [
+      "本科",
+      "周浩"
+    ]
+  },
+  {
+    "id": "toyota_uchicago",
+    "lbl": "芝加哥丰田工业研究院",
+    "g": "edu",
+    "r": 15,
+    "desc": "马剑竹博士母校，2016年获博士",
+    "tags": [
+      "博士",
+      "马剑竹"
+    ]
+  },
+  {
+    "id": "purdue",
+    "lbl": "普渡大学",
+    "g": "edu",
+    "r": 15,
+    "desc": "詹仙园硕博母校，2011-2017年获交通工程、计算机硕士",
+    "tags": [
+      "硕博",
+      "詹仙园"
+    ]
+  },
+  {
+    "id": "cas_math",
+    "lbl": "中科院数学与系统科学研究院",
+    "g": "edu",
+    "r": 16,
+    "desc": "兰艳艳硕博母校，师从马志明院士，2011年获概率论博士",
+    "tags": [
+      "硕博",
+      "兰艳艳"
+    ]
+  },
+  {
+    "id": "msra",
+    "lbl": "微软亚洲研究院",
+    "g": "career",
+    "r": 20,
+    "desc": "张亚勤与李开复共同创立，张亚勤任院长，马维英任常务副院长",
+    "tags": [
+      "微软",
+      "研究院"
+    ]
+  },
+  {
+    "id": "hp_lab",
+    "lbl": "惠普实验室",
+    "g": "career",
+    "r": 15,
+    "desc": "马维英1997-2001年任职机构，张宏江曾任主任研究员",
+    "tags": [
+      "惠普",
+      "实验室"
+    ]
+  },
+  {
+    "id": "ms_global",
+    "lbl": "微软全球",
+    "g": "career",
+    "r": 16,
+    "desc": "张亚勤曾任微软全球副总裁、微软亚太研发集团主席",
+    "tags": [
+      "微软",
+      "全球任职"
+    ]
+  },
+  {
+    "id": "baidu_global",
+    "lbl": "百度",
+    "g": "career",
+    "r": 18,
+    "desc": "张亚勤2014-2019年任百度总裁，Apollo联盟理事长",
+    "tags": [
+      "百度",
+      "总裁"
+    ]
+  },
+  {
+    "id": "bytedance",
+    "lbl": "字节跳动",
+    "g": "career",
+    "r": 18,
+    "desc": "马维英2017-2020年任字节跳动AI Lab负责人，周浩曾任字节研究员，与AIR共建SIA Lab",
+    "tags": [
+      "字节跳动",
+      "AI Lab",
+      "SIA Lab"
+    ]
+  },
+  {
+    "id": "air",
+    "lbl": "清华大学智能产业研究院（AIR）",
+    "g": "founded",
+    "r": 26,
+    "desc": "2020年由张亚勤创立，聚焦AI与产业融合、AI for Science交叉研究\n汇聚顶尖学者，产学研一体，孵化多家AI4S领域企业",
+    "tags": [
+      "2020创立",
+      "清华AIR",
+      "AI for Science"
+    ]
+  },
+  {
+    "id": "shuimu",
+    "lbl": "水木分子（BioMap）",
+    "g": "biz",
+    "r": 18,
+    "desc": "聂再清创立的生物医药大模型企业，AIR孵化企业\n提供生物医药大模型技术服务，推出BioMedGPT系列",
+    "tags": [
+      "AIR孵化",
+      "生物医药大模型"
+    ]
+  },
+  {
+    "id": "helixon",
+    "lbl": "华深智药（Helixon）",
+    "g": "biz",
+    "r": 18,
+    "desc": "彭健创立的AI制药企业，马维英联合创立，AIR孵化企业\n开发HelixFold蛋白质预测算法，管线覆盖肿瘤与免疫",
+    "tags": [
+      "AIR孵化",
+      "AI制药"
+    ]
+  },
+  {
+    "id": "muxi",
+    "lbl": "沐曦股份",
+    "g": "biz",
+    "r": 14,
+    "desc": "AI芯片企业，与BioMedGPT合作，提供算力支持与训练服务",
+    "tags": [
+      "AI芯片",
+      "算力合作"
+    ]
+  },
+  {
+    "id": "yidu_cloud",
+    "lbl": "医渡云",
+    "g": "biz",
+    "r": 14,
+    "desc": "医疗大数据企业，与BioMedGPT开展学术讨论，CTO参与技术交流",
+    "tags": [
+      "医疗大数据",
+      "学术合作"
+    ]
+  },
+  {
+    "id": "digirobot",
+    "lbl": "地瓜机器人",
+    "g": "biz",
+    "r": 14,
+    "desc": "AIR商业合作企业，2020年12月AIR与百度签署合作协议，延续产业联系",
+    "tags": [
+      "产学研合作",
+      "百度生态"
+    ]
+  },
+  {
+    "id": "wanguo",
+    "lbl": "万国数据",
+    "g": "biz",
+    "r": 14,
+    "desc": "数据中心企业，彭健任清华大学万国数据教授",
+    "tags": [
+      "数据中心",
+      "产业合作"
+    ]
+  },
+  {
+    "id": "astrazeneca",
+    "lbl": "阿斯利康",
+    "g": "biz",
+    "r": 16,
+    "desc": "2025年3月，与清华AIR成立人工智能药物研发联合研究中心，兰艳艳任核心教授",
+    "tags": [
+      "AI制药合作"
+    ]
+  },
+  {
+    "id": "byte_sia",
+    "lbl": "字节跳动SIA Lab",
+    "g": "biz",
+    "r": 16,
+    "desc": "AIR与字节跳动共建的联合实验室，聚焦预训练大语言模型",
+    "tags": [
+      "联合实验室"
+    ]
+  },
+  {
+    "id": "baidu_air",
+    "lbl": "百度AIR合作",
+    "g": "biz",
+    "r": 15,
+    "desc": "2020年12月，AIR与百度签署合作协议，延续产业联系",
+    "tags": [
+      "产学研合作"
+    ]
+  },
+  {
+    "id": "baai",
+    "lbl": "北京智源研究院（BAAI）",
+    "g": "biz",
+    "r": 16,
+    "desc": "与AIR联合成立健康计算联合研究中心，推出DrugCLIP，与马维英合作BioMedGPT",
+    "tags": [
+      "联合研究中心"
+    ]
+  },
+  {
+    "id": "drugclip",
+    "lbl": "DrugCLIP",
+    "g": "research",
+    "r": 18,
+    "desc": "超高通量药物虚拟筛选平台，兰艳艳团队主导，马维英共同指导，成果发表于《科学》\n筛选提速百万倍，覆盖全基因组靶点",
+    "tags": [
+      "AI制药",
+      "Science"
+    ]
+  },
+  {
+    "id": "airfold",
+    "lbl": "AIRFold",
+    "g": "research",
+    "r": 17,
+    "desc": "蛋白质结构预测系统，兰艳艳团队开发，张亚勤提供资源，CAMEO竞赛连续四周全球第一",
+    "tags": [
+      "蛋白质预测",
+      "CAMEO第一"
+    ]
+  },
+  {
+    "id": "frad",
+    "lbl": "Frad",
+    "g": "research",
+    "r": 16,
+    "desc": "3D分子预训练框架，马维英、兰艳艳团队合作，马志明联合指导，成果发表于《自然-机器智能》",
+    "tags": [
+      "分子预训练",
+      "Nature Machine Intelligence"
+    ]
+  },
+  {
+    "id": "biomedgpt",
+    "lbl": "BioMedGPT系列",
+    "g": "research",
+    "r": 18,
+    "desc": "聂再清团队主导的生物医药多模态大模型，包含1.6B科研版与10B商用版，张亚勤团队主导发布",
+    "tags": [
+      "生物医药大模型"
+    ]
+  },
+  {
+    "id": "agent_hospital",
+    "lbl": "Agent Hospital",
+    "g": "research",
+    "r": 18,
+    "desc": "刘洋、马为之团队主导的智能体医院项目，构建虚拟医院实现AI医生自主进化",
+    "tags": [
+      "智慧医疗",
+      "AI智能体"
+    ]
+  },
+  {
+    "id": "aim",
+    "lbl": "AI数学家（AIM）",
+    "g": "research",
+    "r": 16,
+    "desc": "刘洋、李鹏团队合作开发，解决均匀化理论等数学难题，生成17页数学证明",
+    "tags": [
+      "AI+数学"
+    ]
+  },
+  {
+    "id": "geobfn",
+    "lbl": "GeoBFN",
+    "g": "research",
+    "r": 15,
+    "desc": "周浩团队的贝叶斯流分子生成框架，ICLR 2024 Oral",
+    "tags": [
+      "分子生成",
+      "ICLR 2024"
+    ]
+  },
+  {
+    "id": "molcraft",
+    "lbl": "MolCRAFT",
+    "g": "research",
+    "r": 15,
+    "desc": "周浩团队的结构药物设计模型，ICML 2024",
+    "tags": [
+      "药物设计",
+      "ICML 2024"
+    ]
+  },
+  {
+    "id": "pocket2mol",
+    "lbl": "Pocket2Mol",
+    "g": "research",
+    "r": 15,
+    "desc": "马剑竹团队的靶点小分子生成模型，基于靶点结构的药物设计",
+    "tags": [
+      "药物设计",
+      "计算生物学"
+    ]
+  },
+  {
+    "id": "omniscientist",
+    "lbl": "OmniScientist",
+    "g": "research",
+    "r": 17,
+    "desc": "张亚勤团队的科学智能大模型，原子级的ChatGPT，掌握原子的语言的科学基座模型",
+    "tags": [
+      "科学大模型",
+      "原子级AI"
+    ]
+  },
+  {
+    "id": "dcfold",
+    "lbl": "DCFold",
+    "g": "research",
+    "r": 13,
+    "desc": "马维英团队的单链蛋白质生成模型，ICLR 2026",
+    "tags": [
+      "蛋白质生成",
+      "ICLR 2026"
+    ]
+  },
+  {
+    "id": "moma",
+    "lbl": "MoMa",
+    "g": "research",
+    "r": 13,
+    "desc": "马维英团队的模块化材料属性预测模型，ICLR 2026",
+    "tags": [
+      "材料预测",
+      "ICLR 2026"
+    ]
+  },
+  {
+    "id": "unigem",
+    "lbl": "UniGEM",
+    "g": "research",
+    "r": 13,
+    "desc": "马维英团队的分子生成模型，生成蛋白质框架",
+    "tags": [
+      "分子生成"
+    ]
+  },
+  {
+    "id": "pbf",
+    "lbl": "Periodic Bayesian Flow",
+    "g": "research",
+    "r": 13,
+    "desc": "马维英团队的周期结构贝叶斯流模型，ICLR 2025",
+    "tags": [
+      "贝叶斯流",
+      "ICLR 2025"
+    ]
+  },
+  {
+    "id": "probf",
+    "lbl": "Profile Bayesian Flow",
+    "g": "research",
+    "r": 13,
+    "desc": "马维英团队的蛋白质贝叶斯流模型，ICLR 2025",
+    "tags": [
+      "贝叶斯流",
+      "ICLR 2025"
+    ]
+  },
+  {
+    "id": "bpr",
+    "lbl": "Bioactivity Prediction Redefinition",
+    "g": "research",
+    "r": 13,
+    "desc": "马维英团队的生物活性预测重定义模型",
+    "tags": [
+      "生物活性预测"
+    ]
+  },
+  {
+    "id": "rsar",
+    "lbl": "Reframing Structure-Activity",
+    "g": "research",
+    "r": 13,
+    "desc": "马维英团队的构效关系重定义模型，ICLR 2025",
+    "tags": [
+      "构效关系",
+      "ICLR 2025"
+    ]
+  },
+  {
+    "id": "memagent",
+    "lbl": "MemAgent",
+    "g": "research",
+    "r": 13,
+    "desc": "马维英团队的长上下文记忆智能体，ICLR 2026",
+    "tags": [
+      "长上下文",
+      "ICLR 2026"
+    ]
+  },
+  {
+    "id": "uncertainty",
+    "lbl": "Uncertainty Calibration",
+    "g": "research",
+    "r": 14,
+    "desc": "兰艳艳团队的不确定性校准模型，NeurIPS 2021，提升模型可靠性",
+    "tags": [
+      "模型校准",
+      "NeurIPS 2021"
+    ]
+  },
+  {
+    "id": "protein_mut",
+    "lbl": "蛋白质单点突变评估",
+    "g": "research",
+    "r": 14,
+    "desc": "兰艳艳团队的蛋白质单点突变与多构象评估研究",
+    "tags": [
+      "蛋白质研究"
+    ]
+  },
+  {
+    "id": "genpack",
+    "lbl": "GenPack",
+    "g": "research",
+    "r": 15,
+    "desc": "兰艳艳团队的AlphaFold适配模型，从预测到药物发现，多模态自监督",
+    "tags": [
+      "AlphaFold适配",
+      "药物发现"
+    ]
+  },
+  {
+    "id": "genebert",
+    "lbl": "GeneBert团队",
+    "g": "research",
+    "r": 14,
+    "desc": "AIRFold项目的同源挖掘模块团队，助力蛋白质结构预测",
+    "tags": [
+      "AIRFold",
+      "同源挖掘"
+    ]
+  },
+  {
+    "id": "ais_alliance",
+    "lbl": "国际科学智能联盟/AI4S专项",
+    "g": "initiative",
+    "r": 17,
+    "desc": "张亚勤发起的国际科学智能联盟，汇聚全球AI4S研究者，开展学术交流",
+    "tags": [
+      "国际联盟",
+      "AI4S"
+    ]
+  },
+  {
+    "id": "icais2025",
+    "lbl": "ICAIS 2025",
+    "g": "initiative",
+    "r": 15,
+    "desc": "国际科学智能联盟2025年会议，多位诺贝尔奖得主担任嘉宾",
+    "tags": [
+      "国际会议",
+      "AI4S"
+    ]
+  },
+  {
+    "id": "generic",
+    "lbl": "Generic AIR研究团队",
+    "g": "collab",
+    "r": 14,
+    "desc": "马维英的MSRA实习生/后辈团队，包含余韶、颜水成、勇歌和飞书，现在分布于抖音、TikTok、今日头条",
+    "tags": [
+      "MSRA后辈",
+      "研究团队"
+    ]
+  }
+];;
+
+const L = [
+  {
+    "s": "zyq",
+    "t": "ustc",
+    "type": "求学",
+    "lbl": "本科少年班"
+  },
+  {
+    "s": "zyq",
+    "t": "gwu",
+    "type": "求学",
+    "lbl": "博士"
+  },
+  {
+    "s": "zyq",
+    "t": "msra",
+    "type": "工作",
+    "lbl": "1998创立/院长"
+  },
+  {
+    "s": "zyq",
+    "t": "ms_global",
+    "type": "工作",
+    "lbl": "微软全球副总裁"
+  },
+  {
+    "s": "zyq",
+    "t": "baidu_global",
+    "type": "工作",
+    "lbl": "2014-2019总裁"
+  },
+  {
+    "s": "zyq",
+    "t": "air",
+    "type": "创立",
+    "lbl": "2020创始院长"
+  },
+  {
+    "s": "zyq",
+    "t": "likf",
+    "type": "合作",
+    "lbl": "MSRA联合创立"
+  },
+  {
+    "s": "zyq",
+    "t": "mwy",
+    "type": "合作",
+    "lbl": "邀请回国/首席科学家"
+  },
+  {
+    "s": "zyq",
+    "t": "ly",
+    "type": "合作",
+    "lbl": "AIR执行/院长"
+  },
+  {
+    "s": "zyq",
+    "t": "nezq",
+    "type": "合作",
+    "lbl": "AIR首席研究员"
+  },
+  {
+    "s": "zyq",
+    "t": "lanyy",
+    "type": "合作",
+    "lbl": "AIR核心教授"
+  },
+  {
+    "s": "zyq",
+    "t": "airfold",
+    "type": "研究",
+    "lbl": "提供资源"
+  },
+  {
+    "s": "zyq",
+    "t": "biomedgpt",
+    "type": "研究",
+    "lbl": "主导发布"
+  },
+  {
+    "s": "zyq",
+    "t": "omniscientist",
+    "type": "研究",
+    "lbl": "主导"
+  },
+  {
+    "s": "zyq",
+    "t": "ais_alliance",
+    "type": "创立",
+    "lbl": "发起"
+  },
+  {
+    "s": "zyq",
+    "t": "astrazeneca",
+    "type": "商业",
+    "lbl": "联合研究中心"
+  },
+  {
+    "s": "zyq",
+    "t": "byte_sia",
+    "type": "商业",
+    "lbl": "SIA Lab共建"
+  },
+  {
+    "s": "zyq",
+    "t": "baidu_air",
+    "type": "商业",
+    "lbl": "合作协议"
+  },
+  {
+    "s": "zyq",
+    "t": "baai",
+    "type": "商业",
+    "lbl": "健康计算中心"
+  },
+  {
+    "s": "zyq",
+    "t": "digirobot",
+    "type": "商业",
+    "lbl": "产业合作"
+  },
+  {
+    "s": "zyq",
+    "t": "mwy",
+    "type": "合作",
+    "lbl": "DrugCLIP合作"
+  },
+  {
+    "s": "zyq",
+    "t": "nezq",
+    "type": "合作",
+    "lbl": "AIRFold指导"
+  },
+  {
+    "s": "zyq",
+    "t": "liujq",
+    "type": "合作",
+    "lbl": "可信AI合作"
+  },
+  {
+    "s": "zyq",
+    "t": "liuyx",
+    "type": "合作",
+    "lbl": "AIRFold骨干"
+  },
+  {
+    "s": "zyq",
+    "t": "liuty",
+    "type": "合作",
+    "lbl": "BioMedGPT合作"
+  },
+  {
+    "s": "zyq",
+    "t": "yancy",
+    "type": "合作",
+    "lbl": "BioMedGPT合作"
+  },
+  {
+    "s": "zyq",
+    "t": "liulei",
+    "type": "合作",
+    "lbl": "BioMedGPT合作"
+  },
+  {
+    "s": "zyq",
+    "t": "yeqw",
+    "type": "合作",
+    "lbl": "OmniScientist联合"
+  },
+  {
+    "s": "zyq",
+    "t": "pengj",
+    "type": "合作",
+    "lbl": "技术指导"
+  },
+  {
+    "s": "zyq",
+    "t": "wangxd",
+    "type": "合作",
+    "lbl": "学术交流"
+  },
+  {
+    "s": "air",
+    "t": "mwy",
+    "type": "工作",
+    "lbl": "首席科学家"
+  },
+  {
+    "s": "air",
+    "t": "ly",
+    "type": "工作",
+    "lbl": "院长"
+  },
+  {
+    "s": "air",
+    "t": "nezq",
+    "type": "工作",
+    "lbl": "首席研究员"
+  },
+  {
+    "s": "air",
+    "t": "lip",
+    "type": "工作",
+    "lbl": "副研究员"
+  },
+  {
+    "s": "air",
+    "t": "zhouh",
+    "type": "工作",
+    "lbl": "副研究员"
+  },
+  {
+    "s": "air",
+    "t": "majz",
+    "type": "工作",
+    "lbl": "副教授"
+  },
+  {
+    "s": "air",
+    "t": "zhansy",
+    "type": "工作",
+    "lbl": "副教授"
+  },
+  {
+    "s": "air",
+    "t": "mawz",
+    "type": "工作",
+    "lbl": "副研究员"
+  },
+  {
+    "s": "air",
+    "t": "pengj",
+    "type": "工作",
+    "lbl": "访问教授"
+  },
+  {
+    "s": "air",
+    "t": "lanyy",
+    "type": "工作",
+    "lbl": "教授"
+  },
+  {
+    "s": "air",
+    "t": "liujq",
+    "type": "工作",
+    "lbl": "教授"
+  },
+  {
+    "s": "air",
+    "t": "liuyx",
+    "type": "工作",
+    "lbl": "研究员"
+  },
+  {
+    "s": "mwy",
+    "t": "nthu_tw",
+    "type": "求学",
+    "lbl": "本科"
+  },
+  {
+    "s": "mwy",
+    "t": "ucsb",
+    "type": "求学",
+    "lbl": "硕博"
+  },
+  {
+    "s": "ly",
+    "t": "whu",
+    "type": "求学",
+    "lbl": "本科"
+  },
+  {
+    "s": "ly",
+    "t": "cas_ct",
+    "type": "求学",
+    "lbl": "博士"
+  },
+  {
+    "s": "nezq",
+    "t": "tsinghua",
+    "type": "求学",
+    "lbl": "本硕"
+  },
+  {
+    "s": "nezq",
+    "t": "asu",
+    "type": "求学",
+    "lbl": "博士"
+  },
+  {
+    "s": "zhouh",
+    "t": "njnu",
+    "type": "求学",
+    "lbl": "本科"
+  },
+  {
+    "s": "zhouh",
+    "t": "nju",
+    "type": "求学",
+    "lbl": "博士"
+  },
+  {
+    "s": "majz",
+    "t": "toyota_uchicago",
+    "type": "求学",
+    "lbl": "博士"
+  },
+  {
+    "s": "zhansy",
+    "t": "purdue",
+    "type": "求学",
+    "lbl": "硕博"
+  },
+  {
+    "s": "lanyy",
+    "t": "cas_math",
+    "type": "求学",
+    "lbl": "博士"
+  },
+  {
+    "s": "lanyy",
+    "t": "mazm",
+    "type": "师承",
+    "lbl": "博士生导师"
+  },
+  {
+    "s": "nezq",
+    "t": "subbarao",
+    "type": "师承",
+    "lbl": "博士生导师"
+  },
+  {
+    "s": "pengj",
+    "t": "bonnie",
+    "type": "师承",
+    "lbl": "博士后导师"
+  },
+  {
+    "s": "lanyy",
+    "t": "niyy",
+    "type": "师承",
+    "lbl": "博士生/Frad"
+  },
+  {
+    "s": "lanyy",
+    "t": "fengsk",
+    "type": "师承",
+    "lbl": "研究生/Frad"
+  },
+  {
+    "s": "mwy",
+    "t": "hp_lab",
+    "type": "工作",
+    "lbl": "1997-2001"
+  },
+  {
+    "s": "mwy",
+    "t": "msra",
+    "type": "工作",
+    "lbl": "常务副院长"
+  },
+  {
+    "s": "mwy",
+    "t": "bytedance",
+    "type": "工作",
+    "lbl": "AI Lab负责人"
+  },
+  {
+    "s": "zhouh",
+    "t": "bytedance",
+    "type": "工作",
+    "lbl": "研究主管"
+  },
+  {
+    "s": "mwy",
+    "t": "likf",
+    "type": "合作",
+    "lbl": "吸引回国"
+  },
+  {
+    "s": "mwy",
+    "t": "zhanghj_old",
+    "type": "合作",
+    "lbl": "MSRA老领导"
+  },
+  {
+    "s": "mwy",
+    "t": "zhangym",
+    "type": "合作",
+    "lbl": "邀请加入字节"
+  },
+  {
+    "s": "mwy",
+    "t": "generic",
+    "type": "合作",
+    "lbl": "MSRA后辈团队"
+  },
+  {
+    "s": "mwy",
+    "t": "drugclip",
+    "type": "研究",
+    "lbl": "共同指导"
+  },
+  {
+    "s": "mwy",
+    "t": "frad",
+    "type": "研究",
+    "lbl": "共同指导"
+  },
+  {
+    "s": "mwy",
+    "t": "dcfold",
+    "type": "研究",
+    "lbl": "主导"
+  },
+  {
+    "s": "mwy",
+    "t": "moma",
+    "type": "研究",
+    "lbl": "主导"
+  },
+  {
+    "s": "mwy",
+    "t": "unigem",
+    "type": "研究",
+    "lbl": "主导"
+  },
+  {
+    "s": "mwy",
+    "t": "pbf",
+    "type": "研究",
+    "lbl": "主导"
+  },
+  {
+    "s": "mwy",
+    "t": "probf",
+    "type": "研究",
+    "lbl": "主导"
+  },
+  {
+    "s": "mwy",
+    "t": "bpr",
+    "type": "研究",
+    "lbl": "主导"
+  },
+  {
+    "s": "mwy",
+    "t": "rsar",
+    "type": "研究",
+    "lbl": "主导"
+  },
+  {
+    "s": "mwy",
+    "t": "memagent",
+    "type": "研究",
+    "lbl": "主导"
+  },
+  {
+    "s": "mwy",
+    "t": "zyq",
+    "type": "合作",
+    "lbl": "牵头AIR"
+  },
+  {
+    "s": "mwy",
+    "t": "lanyy",
+    "type": "合作",
+    "lbl": "DrugCLIP/Frad"
+  },
+  {
+    "s": "mwy",
+    "t": "zhouh",
+    "type": "合作",
+    "lbl": "分子项目"
+  },
+  {
+    "s": "mwy",
+    "t": "nezq",
+    "type": "合作",
+    "lbl": "BioMedGPT"
+  },
+  {
+    "s": "mwy",
+    "t": "liujq",
+    "type": "合作",
+    "lbl": "AI4S成果"
+  },
+  {
+    "s": "lanyy",
+    "t": "drugclip",
+    "type": "研究",
+    "lbl": "主导"
+  },
+  {
+    "s": "lanyy",
+    "t": "airfold",
+    "type": "研究",
+    "lbl": "主导"
+  },
+  {
+    "s": "lanyy",
+    "t": "frad",
+    "type": "研究",
+    "lbl": "主导"
+  },
+  {
+    "s": "lanyy",
+    "t": "uncertainty",
+    "type": "研究",
+    "lbl": "主导"
+  },
+  {
+    "s": "lanyy",
+    "t": "protein_mut",
+    "type": "研究",
+    "lbl": "主导"
+  },
+  {
+    "s": "lanyy",
+    "t": "genpack",
+    "type": "研究",
+    "lbl": "主导"
+  },
+  {
+    "s": "lanyy",
+    "t": "genebert",
+    "type": "研究",
+    "lbl": "合作团队"
+  },
+  {
+    "s": "lanyy",
+    "t": "zyq",
+    "type": "合作",
+    "lbl": "AIRFold资源"
+  },
+  {
+    "s": "lanyy",
+    "t": "mwy",
+    "type": "合作",
+    "lbl": "联合指导项目"
+  },
+  {
+    "s": "lanyy",
+    "t": "zhouh",
+    "type": "合作",
+    "lbl": "分子/材料项目"
+  },
+  {
+    "s": "lanyy",
+    "t": "nezq",
+    "type": "合作",
+    "lbl": "BioMedGPT工作坊"
+  },
+  {
+    "s": "lanyy",
+    "t": "liujq",
+    "type": "合作",
+    "lbl": "AI4S成果"
+  },
+  {
+    "s": "lanyy",
+    "t": "ly",
+    "type": "合作",
+    "lbl": "联邦学习"
+  },
+  {
+    "s": "lanyy",
+    "t": "pengj",
+    "type": "合作",
+    "lbl": "AIRFold技术"
+  },
+  {
+    "s": "drugclip",
+    "t": "yancy",
+    "type": "合作",
+    "lbl": "生物实验验证"
+  },
+  {
+    "s": "drugclip",
+    "t": "liulei",
+    "type": "合作",
+    "lbl": "虚拟筛选验证"
+  },
+  {
+    "s": "drugclip",
+    "t": "lansqj",
+    "type": "合作",
+    "lbl": "虚拟筛选"
+  },
+  {
+    "s": "drugclip",
+    "t": "zhanghj",
+    "type": "合作",
+    "lbl": "联合研发"
+  },
+  {
+    "s": "drugclip",
+    "t": "baai",
+    "type": "合作",
+    "lbl": "联合研发"
+  },
+  {
+    "s": "airfold",
+    "t": "nezq",
+    "type": "合作",
+    "lbl": "共同指导"
+  },
+  {
+    "s": "airfold",
+    "t": "liujq",
+    "type": "合作",
+    "lbl": "可信AI"
+  },
+  {
+    "s": "airfold",
+    "t": "liuyx",
+    "type": "合作",
+    "lbl": "骨干"
+  },
+  {
+    "s": "airfold",
+    "t": "genebert",
+    "type": "隶属",
+    "lbl": "同源模块"
+  },
+  {
+    "s": "airfold",
+    "t": "helixon",
+    "type": "合作",
+    "lbl": "技术支持"
+  },
+  {
+    "s": "biomedgpt",
+    "t": "liuty",
+    "type": "合作",
+    "lbl": "生物实验"
+  },
+  {
+    "s": "biomedgpt",
+    "t": "yancy",
+    "type": "合作",
+    "lbl": "生物实验"
+  },
+  {
+    "s": "biomedgpt",
+    "t": "liulei",
+    "type": "合作",
+    "lbl": "虚拟验证"
+  },
+  {
+    "s": "biomedgpt",
+    "t": "shuimu",
+    "type": "研究",
+    "lbl": "技术提供"
+  },
+  {
+    "s": "biomedgpt",
+    "t": "muxi",
+    "type": "商业",
+    "lbl": "算力支持"
+  },
+  {
+    "s": "biomedgpt",
+    "t": "yidu_cloud",
+    "type": "合作",
+    "lbl": "学术讨论"
+  },
+  {
+    "s": "biomedgpt",
+    "t": "baai",
+    "type": "合作",
+    "lbl": "项目合作"
+  },
+  {
+    "s": "omniscientist",
+    "t": "yeqw",
+    "type": "合作",
+    "lbl": "联合研发"
+  },
+  {
+    "s": "ais_alliance",
+    "t": "icais2025",
+    "type": "隶属",
+    "lbl": "2025会议"
+  },
+  {
+    "s": "ais_alliance",
+    "t": "wangxd",
+    "type": "合作",
+    "lbl": "学术交流"
+  },
+  {
+    "s": "nezq",
+    "t": "shuimu",
+    "type": "商业",
+    "lbl": "创立/首席科学家"
+  },
+  {
+    "s": "pengj",
+    "t": "helixon",
+    "type": "商业",
+    "lbl": "创始人"
+  },
+  {
+    "s": "mwy",
+    "t": "helixon",
+    "type": "商业",
+    "lbl": "联合创立"
+  },
+  {
+    "s": "pengj",
+    "t": "wanguo",
+    "type": "商业",
+    "lbl": "万国数据教授"
+  },
+  {
+    "s": "nezq",
+    "t": "biomedgpt",
+    "type": "研究",
+    "lbl": "主导"
+  },
+  {
+    "s": "ly",
+    "t": "agent_hospital",
+    "type": "研究",
+    "lbl": "主导"
+  },
+  {
+    "s": "mawz",
+    "t": "agent_hospital",
+    "type": "研究",
+    "lbl": "核心成员"
+  },
+  {
+    "s": "ly",
+    "t": "aim",
+    "type": "研究",
+    "lbl": "合作开发"
+  },
+  {
+    "s": "lip",
+    "t": "aim",
+    "type": "研究",
+    "lbl": "合作开发"
+  },
+  {
+    "s": "zhouh",
+    "t": "geobfn",
+    "type": "研究",
+    "lbl": "主导"
+  },
+  {
+    "s": "zhouh",
+    "t": "molcraft",
+    "type": "研究",
+    "lbl": "主导"
+  },
+  {
+    "s": "majz",
+    "t": "pocket2mol",
+    "type": "研究",
+    "lbl": "主导"
+  },
+  {
+    "s": "frad",
+    "t": "mazm",
+    "type": "合作",
+    "lbl": "联合指导"
+  },
+  {
+    "s": "frad",
+    "t": "niyy",
+    "type": "研究",
+    "lbl": "核心成员"
+  },
+  {
+    "s": "frad",
+    "t": "fengsk",
+    "type": "研究",
+    "lbl": "核心成员"
+  },
+  {
+    "s": "air",
+    "t": "astrazeneca",
+    "type": "商业",
+    "lbl": "联合研究中心"
+  },
+  {
+    "s": "air",
+    "t": "byte_sia",
+    "type": "商业",
+    "lbl": "SIA Lab共建"
+  },
+  {
+    "s": "air",
+    "t": "baidu_air",
+    "type": "商业",
+    "lbl": "合作协议"
+  },
+  {
+    "s": "air",
+    "t": "baai",
+    "type": "商业",
+    "lbl": "健康计算中心"
+  },
+  {
+    "s": "air",
+    "t": "digirobot",
+    "type": "商业",
+    "lbl": "产业合作"
+  },
+  {
+    "s": "air",
+    "t": "bytedance",
+    "type": "商业",
+    "lbl": "SIA Lab合作"
+  }
+];;
+
+// ─────────────────────── CANVAS SETUP ────────────────────────────────────────
+const cv = document.getElementById('c');
+const cx = cv.getContext('2d');
+const dpr = window.devicePixelRatio || 1;
+
+function setSize() {
+  cv.width  = window.innerWidth  * dpr;
+  cv.height = window.innerHeight * dpr;
+  cv.style.width  = window.innerWidth  + 'px';
+  cv.style.height = window.innerHeight + 'px';
+}
+setSize();
+window.addEventListener('resize', setSize);
+
+const W = () => window.innerWidth;
+const H = () => window.innerHeight;
+
+// ─────────────────────── INIT NODE POSITIONS ─────────────────────────────────
+// Group starting positions (relative to center, -1..1 of screen)
+const GP = {
+  core:[0,0], edu:[-0.36,-0.08], career:[0.02,-0.34], founded:[0.18,0.08],
+  student:[0.38,0.06], collab:[0.04,0.36], award:[-0.22,0.3],
+  research:[-0.36,0.22], biz:[0.38,-0.2], initiative:[0.12,0.42],
+};
+const gcnt = {}, gidx = {};
+N.forEach(n => { gcnt[n.g] = (gcnt[n.g]||0)+1; });
+N.forEach(n => {
+  const gp = GP[n.g]||[0,0];
+  gidx[n.g] = (gidx[n.g]||0)+1;
+  const idx = gidx[n.g], cnt = gcnt[n.g];
+  const spread = Math.min(cnt*38, 150);
+  const angle  = (idx/cnt) * Math.PI*2;
+  n.x  = W()/2 + gp[0]*W()*0.4 + Math.cos(angle)*spread*0.5 + (Math.random()-0.5)*20;
+  n.y  = H()/2 + gp[1]*H()*0.4 + Math.sin(angle)*spread*0.5 + (Math.random()-0.5)*20;
+  n.vx = 0; n.vy = 0; n.dragging = false;
+});
+
+// resolve links
+const NM = new Map(N.map(n=>[n.id,n]));
+const links = L.map(l=>({src:NM.get(l.s), tgt:NM.get(l.t), type:l.type, lbl:l.lbl}))
+               .filter(l=>l.src&&l.tgt);
+
+document.getElementById('nc').textContent = N.length;
+document.getElementById('lc').textContent = links.length;
+
+// ─────────────────────── FORCE SIMULATION ────────────────────────────────────
+const LDIST = {'求学':130,'工作':140,'创立':118,'师承':130,'商业':105,
+               '合作':165,'荣誉':105,'研究':108,'隶属':82};
+let alpha = 1.0;
+
+function tick() {
+  if (alpha < 0.002) return;
+  alpha *= 0.975;
+
+  // Repulsion O(n²)
+  for (let i = 0; i < N.length; i++) {
+    const a = N[i];
+    for (let j = i+1; j < N.length; j++) {
+      const b = N[j];
+      const dx = b.x-a.x, dy = b.y-a.y;
+      const d2 = dx*dx + dy*dy + 1;
+      const d  = Math.sqrt(d2);
+      const str = (a.g==='core'||b.g==='core') ? 20000 : 5500;
+      const f = str / d2;
+      const fx = f*dx/d, fy = f*dy/d;
+      a.vx -= fx; a.vy -= fy;
+      b.vx += fx; b.vy += fy;
+    }
+  }
+
+  // Spring
+  links.forEach(l => {
+    const dx = l.tgt.x-l.src.x, dy = l.tgt.y-l.src.y;
+    const d  = Math.sqrt(dx*dx+dy*dy)||0.1;
+    const rest = LDIST[l.type]||140;
+    const f  = (d-rest)*0.1;
+    const fx = f*dx/d, fy = f*dy/d;
+    l.src.vx += fx; l.src.vy += fy;
+    l.tgt.vx -= fx; l.tgt.vy -= fy;
+  });
+
+  // Gravity to center
+  N.forEach(n => {
+    n.vx += (W()/2 - n.x) * 0.008;
+    n.vy += (H()/2 - n.y) * 0.008;
+  });
+
+  // Integrate
+  N.forEach(n => {
+    if (n.dragging) return;
+    n.vx *= 0.78; n.vy *= 0.78;
+    n.x  += n.vx * alpha;
+    n.y  += n.vy * alpha;
+  });
+}
+
+// ─────────────────────── TRANSFORM ───────────────────────────────────────────
+let tx=0, ty=0, sc=1;
+function toScreen(wx,wy){ return [wx*sc+tx, wy*sc+ty]; }
+function toWorld(sx,sy){ return [(sx-tx)/sc, (sy-ty)/sc]; }
+
+// ─────────────────────── HIT TEST ────────────────────────────────────────────
+function nodeAt(sx,sy) {
+  const [wx,wy]=toWorld(sx,sy);
+  for (let i=N.length-1;i>=0;i--) {
+    const n=N[i], dx=n.x-wx, dy=n.y-wy;
+    if (dx*dx+dy*dy<n.r*n.r) return n;
+  }
+  return null;
+}
+
+// ─────────────────────── CONNECTED SET ───────────────────────────────────────
+function connected(node) {
+  const ids=new Set([node.id]);
+  links.forEach(l=>{
+    if(l.src.id===node.id) ids.add(l.tgt.id);
+    if(l.tgt.id===node.id) ids.add(l.src.id);
+  });
+  return ids;
+}
+
+// ─────────────────────── COLOR HELPERS ───────────────────────────────────────
+function rgba(hex,a){
+  const r=parseInt(hex.slice(1,3),16), g=parseInt(hex.slice(3,5),16), b=parseInt(hex.slice(5,7),16);
+  return `rgba(${r},${g},${b},${a})`;
+}
+function lighter(hex,n=60){
+  return '#'+[1,3,5].map(i=>Math.min(255,parseInt(hex.slice(i,i+2),16)+n)
+    .toString(16).padStart(2,'0')).join('');
+}
+
+// ─────────────────────── DRAW ────────────────────────────────────────────────
+let hovNode=null, selNode=null;
+
+function draw() {
+  cx.setTransform(dpr,0,0,dpr,0,0);
+  cx.clearRect(0,0,W(),H());
+
+  const conn = selNode ? connected(selNode) : null;
+
+  // Draw links
+  links.forEach(l => {
+    const [x1,y1] = toScreen(l.src.x, l.src.y);
+    const [x2,y2] = toScreen(l.tgt.x, l.tgt.y);
+    const col = LC[l.type]||'#4a6a9a';
+    let op = 0.55;
+    if (conn) op = (conn.has(l.src.id)&&conn.has(l.tgt.id)) ? 0.85 : 0.06;
+
+    const dx=x2-x1, dy=y2-y1, dist=Math.sqrt(dx*dx+dy*dy)||0.1;
+    const ex=x2-(l.tgt.r*sc+9)*dx/dist;
+    const ey=y2-(l.tgt.r*sc+9)*dy/dist;
+
+    cx.save();
+    cx.globalAlpha = op;
+    if(LD[l.type]) cx.setLineDash([4,3]); else cx.setLineDash([]);
+    cx.beginPath(); cx.moveTo(x1,y1); cx.lineTo(ex,ey);
+    cx.strokeStyle=col; cx.lineWidth=1.5; cx.stroke();
+
+    // arrowhead
+    const ang=Math.atan2(ey-y1,ex-x1);
+    cx.setLineDash([]);
+    cx.beginPath();
+    cx.moveTo(ex,ey);
+    cx.lineTo(ex-8*Math.cos(ang-0.38), ey-8*Math.sin(ang-0.38));
+    cx.lineTo(ex-8*Math.cos(ang+0.38), ey-8*Math.sin(ang+0.38));
+    cx.closePath(); cx.fillStyle=col; cx.fill();
+
+    // link label
+    if(l.lbl && op>0.2) {
+      const fs = Math.max(8, 9*Math.min(sc,1.4));
+      cx.font=`${fs}px 'PingFang SC','Microsoft YaHei',sans-serif`;
+      cx.fillStyle='#7a9abd'; cx.textAlign='center'; cx.textBaseline='middle';
+      cx.fillText(l.lbl, (x1+x2)/2, (y1+y2)/2-4);
+    }
+    cx.restore();
+  });
+
+  // Draw nodes
+  N.forEach(n => {
+    const [sx,sy]=toScreen(n.x,n.y);
+    const sr=n.r*sc;
+    const col=GC[n.g]||'#4a6a9a';
+    let op=1;
+    if(conn&&!conn.has(n.id)) op=0.12;
+
+    cx.save();
+    cx.globalAlpha=op;
+
+    // pulsing ring for core
+    if(n.g==='core') {
+      cx.beginPath(); cx.arc(sx,sy,sr+11,0,Math.PI*2);
+      cx.strokeStyle=rgba('#ff6b35',0.22); cx.lineWidth=1.5;
+      cx.setLineDash([5,4]); cx.stroke(); cx.setLineDash([]);
+    }
+
+    // glow halo for hovered/selected
+    if(n===hovNode || n===selNode) {
+      const grd=cx.createRadialGradient(sx,sy,sr*0.4,sx,sy,sr+10);
+      grd.addColorStop(0,rgba(col,0.35));
+      grd.addColorStop(1,rgba(col,0));
+      cx.beginPath(); cx.arc(sx,sy,sr+10,0,Math.PI*2);
+      cx.fillStyle=grd; cx.fill();
+    }
+
+    // main circle
+    cx.beginPath(); cx.arc(sx,sy,sr,0,Math.PI*2);
+    cx.fillStyle=rgba(col, n.g==='core'?1:0.82); cx.fill();
+    cx.strokeStyle=lighter(col,55); cx.lineWidth=n.g==='core'?2.5:1.5; cx.stroke();
+
+    // label
+    const lines=Array.isArray(n.lbl)?n.lbl:[n.lbl];
+    const fs = Math.max(8, Math.min(13, n.r*0.44))*Math.max(0.65,sc);
+    cx.font=(n.g==='core'?'bold ':'')+`${fs}px 'PingFang SC','Microsoft YaHei',sans-serif`;
+    cx.textAlign='center'; cx.textBaseline='middle';
+
+    if(n.g==='core') {
+      // label inside circle
+      cx.fillStyle='#fff';
+      const lh=fs*1.35;
+      lines.forEach((ln,i)=>{
+        cx.fillText(ln, sx, sy+(i-(lines.length-1)/2)*lh);
+      });
+    } else {
+      // label below circle
+      cx.fillStyle='#d4e8f8';
+      const lh=Math.max(10,fs*1.25);
+      const by=sy+sr+3;
+      lines.forEach((ln,i)=>{ cx.fillText(ln, sx, by+i*lh+lh*0.5); });
+    }
+
+    cx.restore();
+  });
+}
+
+// ─────────────────────── LOOP ─────────────────────────────────────────────────
+(function loop(){ tick(); draw(); requestAnimationFrame(loop); })();
+
+// ─────────────────────── TOOLTIP ─────────────────────────────────────────────
+const tip = document.getElementById('tooltip');
+function showTip(n,e) {
+  const lbl=Array.isArray(n.lbl)?n.lbl.join(' '):n.lbl;
+  tip.innerHTML=`<h3>${lbl}</h3><div class="desc">${n.desc}</div>${n.tags.map(t=>`<span class="tag">${t}</span>`).join('')}`;
+  tip.style.display='block';
+  let lx=e.clientX+15, ly=e.clientY-10;
+  if(lx+290>W()) lx=e.clientX-295;
+  if(ly+220>H()) ly=e.clientY-220;
+  tip.style.left=lx+'px'; tip.style.top=ly+'px';
+}
+function hideTip(){ tip.style.display='none'; }
+
+// ─────────────────────── MOUSE EVENTS ────────────────────────────────────────
+let panning=false, panOrig=null, dragN=null, moveDistSq=0, mdPos=null;
+
+function getXY(e){
+  const r=cv.getBoundingClientRect();
+  return [e.clientX-r.left, e.clientY-r.top];
+}
+
+cv.addEventListener('mousemove', e=>{
+  const [sx,sy]=getXY(e);
+  if(mdPos) moveDistSq=(sx-mdPos[0])**2+(sy-mdPos[1])**2;
+
+  if(dragN) {
+    const [wx,wy]=toWorld(sx,sy);
+    dragN.x=wx; dragN.y=wy; dragN.vx=0; dragN.vy=0;
+    alpha=Math.max(alpha,0.2);
+    return;
+  }
+  if(panning){ tx=sx-panOrig[0]; ty=sy-panOrig[1]; return; }
+
+  const n=nodeAt(sx,sy);
+  hovNode=n;
+  cv.style.cursor=n?'pointer':'grab';
+  if(n) showTip(n,e); else hideTip();
+});
+
+cv.addEventListener('mousedown', e=>{
+  const [sx,sy]=getXY(e);
+  mdPos=[sx,sy]; moveDistSq=0;
+  const n=nodeAt(sx,sy);
+  if(n){ dragN=n; n.dragging=true; }
+  else { panning=true; panOrig=[sx-tx,sy-ty]; }
+  cv.classList.add('grabbing');
+});
+
+cv.addEventListener('mouseup', e=>{
+  const [sx,sy]=getXY(e);
+  // Click = mousedown + mouseup with little movement
+  if(moveDistSq<16) {
+    const n=nodeAt(sx,sy);
+    selNode = n ? (selNode===n?null:n) : null;
+  }
+  if(dragN){ dragN.dragging=false; dragN=null; }
+  panning=false; mdPos=null;
+  cv.classList.remove('grabbing');
+  cv.style.cursor='grab';
+});
+
+cv.addEventListener('mouseleave',()=>{ panning=false; if(dragN){dragN.dragging=false;dragN=null;} hideTip(); cv.classList.remove('grabbing'); });
+
+cv.addEventListener('wheel', e=>{
+  e.preventDefault();
+  const [sx,sy]=getXY(e);
+  const factor = e.deltaY<0 ? 1.12 : 0.89;
+  const nsc = Math.max(0.18, Math.min(4.5, sc*factor));
+  tx = sx - (sx-tx)*(nsc/sc);
+  ty = sy - (sy-ty)*(nsc/sc);
+  sc = nsc;
+},{passive:false});
+
+// Touch support
+let t0=null;
+cv.addEventListener('touchstart',e=>{
+  e.preventDefault();
+  const t=e.touches[0]; const r=cv.getBoundingClientRect();
+  const sx=t.clientX-r.left, sy=t.clientY-r.top;
+  const n=nodeAt(sx,sy);
+  if(n){ dragN=n; n.dragging=true; }
+  else { panning=true; panOrig=[sx-tx,sy-ty]; t0=[sx,sy]; }
+},{passive:false});
+
+cv.addEventListener('touchmove',e=>{
+  e.preventDefault();
+  const t=e.touches[0]; const r=cv.getBoundingClientRect();
+  const sx=t.clientX-r.left, sy=t.clientY-r.top;
+  if(dragN){ const[wx,wy]=toWorld(sx,sy); dragN.x=wx; dragN.y=wy; alpha=Math.max(alpha,0.2); }
+  else if(panning){ tx=sx-panOrig[0]; ty=sy-panOrig[1]; }
+},{passive:false});
+
+cv.addEventListener('touchend',e=>{
+  if(dragN){ dragN.dragging=false; dragN=null; }
+  panning=false;
+  // Tap = touch with no move
+  if(t0&&e.changedTouches.length){
+    const t=e.changedTouches[0]; const r=cv.getBoundingClientRect();
+    const sx=t.clientX-r.left, sy=t.clientY-r.top;
+    if((sx-t0[0])**2+(sy-t0[1])**2<25){
+      const n=nodeAt(sx,sy);
+      selNode=n?(selNode===n?null:n):null;
+    }
+  }
+  t0=null;
+});
+
+// Pinch zoom
+let lastDist=null;
+cv.addEventListener('touchmove',e=>{
+  if(e.touches.length===2){
+    const r=cv.getBoundingClientRect();
+    const t0=e.touches[0], t1=e.touches[1];
+    const d=Math.hypot(t1.clientX-t0.clientX, t1.clientY-t0.clientY);
+    if(lastDist){
+      const factor=d/lastDist;
+      const mx=(t0.clientX+t1.clientX)/2-r.left;
+      const my=(t0.clientY+t1.clientY)/2-r.top;
+      const nsc=Math.max(0.18,Math.min(4.5,sc*factor));
+      tx=mx-(mx-tx)*(nsc/sc); ty=my-(my-ty)*(nsc/sc); sc=nsc;
+    }
+    lastDist=d;
+  } else { lastDist=null; }
+},{passive:false});
+cv.addEventListener('touchend',()=>{ lastDist=null; });
+</script>
+</body>
+</html>
